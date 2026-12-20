@@ -4,12 +4,15 @@ import { useCallback, useEffect, useState } from 'react';
 import { apiClient } from '@/lib/api-client';
 import { POLLING_INTERVAL } from '@/lib/constants';
 import { usePolling } from '@/hooks/use-polling';
+import { useTagStore } from '@/stores/tag-store';
 import { UrlRegisterForm } from '@/components/url/url-register-form';
 import { UrlListItem } from '@/components/url/url-list-item';
+import { TagFilterBar } from '@/components/tag/tag-filter-bar';
 import { Pagination } from '@/components/ui/pagination';
 import { UrlListSkeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/ui/empty-state';
 import type { PaginatedData } from '@/types/api';
+import type { Tag } from '@/types/tag';
 import type { UrlResponse } from '@/types/url';
 
 export default function DashboardPage() {
@@ -17,25 +20,32 @@ export default function DashboardPage() {
   const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
 
-  const fetchUrls = useCallback(async (pageNum: number, showLoading = false) => {
-    if (showLoading) setLoading(true);
-    try {
-      const res = await apiClient<PaginatedData<UrlResponse>>(
-        `/api/urls?page=${pageNum}&size=20`,
-      );
-      setUrls(res.data.content);
-      setTotalPages(res.data.totalPages);
-    } catch {
-      // 401 시 auth guard가 리다이렉트 처리
-    } finally {
-      if (showLoading) setLoading(false);
-    }
-  }, []);
+  const fetchTags = useTagStore((s) => s.fetchTags);
+
+  const fetchUrls = useCallback(
+    async (pageNum: number, tags: string[], showLoading = false) => {
+      if (showLoading) setLoading(true);
+      try {
+        const params = new URLSearchParams({ page: String(pageNum), size: '20' });
+        tags.forEach((tag) => params.append('tags', tag));
+
+        const res = await apiClient<PaginatedData<UrlResponse>>(`/api/urls?${params}`);
+        setUrls(res.data.content);
+        setTotalPages(res.data.totalPages);
+      } catch {
+        // 401 시 auth guard가 리다이렉트 처리
+      } finally {
+        if (showLoading) setLoading(false);
+      }
+    },
+    [],
+  );
 
   useEffect(() => {
-    fetchUrls(page, true);
-  }, [page, fetchUrls]);
+    fetchUrls(page, selectedTags, true);
+  }, [page, selectedTags, fetchUrls]);
 
   // PENDING 또는 CRAWLING URL이 있으면 폴링
   const hasActiveUrls = urls.some(
@@ -43,12 +53,18 @@ export default function DashboardPage() {
   );
 
   usePolling(
-    () => fetchUrls(page),
+    () => fetchUrls(page, selectedTags),
     POLLING_INTERVAL,
     hasActiveUrls,
   );
 
   const handleRegistered = (newUrl: UrlResponse) => {
+    // 태그 필터가 걸려 있으면 새 URL은 목록 조건에 맞지 않으므로 필터를 푼다
+    if (selectedTags.length > 0) {
+      setSelectedTags([]);
+      setPage(0);
+      return;
+    }
     // 첫 페이지면 목록 앞에 추가, 아니면 첫 페이지로 이동
     if (page === 0) {
       setUrls((prev) => [newUrl, ...prev]);
@@ -56,6 +72,19 @@ export default function DashboardPage() {
       setPage(0);
     }
   };
+
+  const handleTagsChange = (urlId: number, tags: Tag[]) => {
+    setUrls((prev) => prev.map((u) => (u.id === urlId ? { ...u, tags } : u)));
+  };
+
+  const handleFilterChange = (tags: string[]) => {
+    setSelectedTags(tags);
+    setPage(0);
+  };
+
+  useEffect(() => {
+    fetchTags();
+  }, [fetchTags]);
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -68,17 +97,23 @@ export default function DashboardPage() {
 
       <UrlRegisterForm onRegistered={handleRegistered} />
 
+      <TagFilterBar selected={selectedTags} onChange={handleFilterChange} />
+
       {loading ? (
         <UrlListSkeleton />
       ) : urls.length === 0 ? (
         <EmptyState
-          title="등록된 URL이 없습니다"
-          description="위 입력란에 URL을 등록해보세요."
+          title={selectedTags.length > 0 ? '조건에 맞는 URL이 없습니다' : '등록된 URL이 없습니다'}
+          description={
+            selectedTags.length > 0
+              ? '선택한 태그를 모두 가진 URL이 없습니다. 태그를 줄여보세요.'
+              : '위 입력란에 URL을 등록해보세요.'
+          }
         />
       ) : (
         <div className="space-y-3">
           {urls.map((url) => (
-            <UrlListItem key={url.id} url={url} />
+            <UrlListItem key={url.id} url={url} onTagsChange={handleTagsChange} />
           ))}
           <Pagination
             page={page}

@@ -1,3 +1,5 @@
+import type { Tag } from './tag';
+
 export type CrawlStatus = 'PENDING' | 'CRAWLING' | 'CRAWLED' | 'FAILED';
 
 export interface UrlResponse {
@@ -8,6 +10,8 @@ export interface UrlResponse {
   domain: string;
   status: CrawlStatus;
   failReason: string | null;
+  memo: string | null;
+  tags: Tag[];
   createdAt: string;
   updatedAt: string;
 }

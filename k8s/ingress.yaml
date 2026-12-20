@@ -9,7 +9,7 @@ spec:
   ingressClassName: nginx
   tls:
     - hosts:
-        - url-jarvis.nuhgnod.site
+        - link-mind.gold-grit.com
       secretName: url-jarvis-tls
   rules:
     - host: url-jarvis.nuhgnod.site

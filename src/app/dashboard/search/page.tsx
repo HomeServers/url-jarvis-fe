@@ -6,12 +6,14 @@ import { SearchInput } from '@/components/search/search-input';
 import { SearchAnswer } from '@/components/search/search-answer';
 import { SourceCard } from '@/components/search/source-card';
 import { SearchResultSkeleton } from '@/components/ui/skeleton';
+import { TagFilterBar } from '@/components/tag/tag-filter-bar';
 import type { SearchResult } from '@/types/search';
 
 export default function SearchPage() {
   const [result, setResult] = useState<SearchResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
 
   const handleSearch = async (query: string) => {
     setLoading(true);
@@ -20,7 +22,7 @@ export default function SearchPage() {
     try {
       const res = await apiClient<SearchResult>('/api/search', {
         method: 'POST',
-        body: JSON.stringify({ query, topK: 5 }),
+        body: JSON.stringify({ query, topK: 5, tags: selectedTags }),
       });
       setResult(res.data);
     } catch (err) {
@@ -40,6 +42,8 @@ export default function SearchPage() {
       </div>
 
       <SearchInput onSearch={handleSearch} loading={loading} />
+
+      <TagFilterBar selected={selectedTags} onChange={setSelectedTags} />
 
       {loading && <SearchResultSkeleton />}
 

@@ -113,7 +113,11 @@ export default function UrlDetailPage() {
         뒤로가기
       </button>
 
-      <UrlDetailCard url={url} />
+      <UrlDetailCard
+        url={url}
+        onTagsChange={(tags) => setUrl((prev) => (prev ? { ...prev, tags } : prev))}
+        onMemoSaved={(updated) => setUrl(updated)}
+      />
 
       <div className="flex gap-3">
         {(url.status === 'FAILED' || url.status === 'CRAWLED') && (

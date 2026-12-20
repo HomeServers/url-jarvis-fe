@@ -1,12 +1,19 @@
+'use client';
+
 import { Card } from '@/components/ui/card';
 import { UrlStatusBadge } from './url-status-badge';
+import { UrlMemoEditor } from './url-memo-editor';
+import { TagEditor } from '@/components/tag/tag-editor';
+import type { Tag } from '@/types/tag';
 import type { UrlResponse } from '@/types/url';
 
 interface UrlDetailCardProps {
   url: UrlResponse;
+  onTagsChange: (tags: Tag[]) => void;
+  onMemoSaved: (url: UrlResponse) => void;
 }
 
-export function UrlDetailCard({ url }: UrlDetailCardProps) {
+export function UrlDetailCard({ url, onTagsChange, onMemoSaved }: UrlDetailCardProps) {
   return (
     <Card>
       <div className="space-y-4">
@@ -60,6 +67,15 @@ export function UrlDetailCard({ url }: UrlDetailCardProps) {
             </dd>
           </div>
         </dl>
+
+        <div className="space-y-2 border-t border-gray-100 pt-4 dark:border-gray-800">
+          <h3 className="text-sm font-semibold text-gray-900 dark:text-white">태그</h3>
+          <TagEditor urlId={url.id} tags={url.tags} onChange={onTagsChange} />
+        </div>
+
+        <div className="border-t border-gray-100 pt-4 dark:border-gray-800">
+          <UrlMemoEditor urlId={url.id} memo={url.memo} onSaved={onMemoSaved} />
+        </div>
       </div>
     </Card>
   );
