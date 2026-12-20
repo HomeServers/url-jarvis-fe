@@ -8,12 +8,39 @@ import { useTagStore } from '@/stores/tag-store';
 import { UrlRegisterForm } from '@/components/url/url-register-form';
 import { UrlListItem } from '@/components/url/url-list-item';
 import { TagFilterBar } from '@/components/tag/tag-filter-bar';
+import { UrlCardItem } from '@/components/url/url-card-item';
 import { Pagination } from '@/components/ui/pagination';
-import { UrlListSkeleton } from '@/components/ui/skeleton';
+import { UrlListSkeleton, UrlGridSkeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/ui/empty-state';
 import type { PaginatedData } from '@/types/api';
 import type { Tag } from '@/types/tag';
 import type { UrlResponse } from '@/types/url';
+
+type ViewMode = 'list' | 'grid';
+
+const VIEW_MODE_KEY = 'url-view-mode';
+
+function getInitialViewMode(): ViewMode {
+  if (typeof window === 'undefined') return 'list';
+  const stored = localStorage.getItem(VIEW_MODE_KEY);
+  return stored === 'grid' ? 'grid' : 'list';
+}
+
+function ListIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className} fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 12h16.5m-16.5 5.25h16.5m-16.5-10.5h16.5" />
+    </svg>
+  );
+}
+
+function GridIcon({ className }: { className?: string }) {
+  return (
+    <svg className={className} fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6A2.25 2.25 0 0 1 6 3.75h2.25A2.25 2.25 0 0 1 10.5 6v2.25a2.25 2.25 0 0 1-2.25 2.25H6a2.25 2.25 0 0 1-2.25-2.25V6ZM3.75 15.75A2.25 2.25 0 0 1 6 13.5h2.25a2.25 2.25 0 0 1 2.25 2.25V18a2.25 2.25 0 0 1-2.25 2.25H6A2.25 2.25 0 0 1 3.75 18v-2.25ZM13.5 6a2.25 2.25 0 0 1 2.25-2.25H18A2.25 2.25 0 0 1 20.25 6v2.25A2.25 2.25 0 0 1 18 10.5h-2.25a2.25 2.25 0 0 1-2.25-2.25V6ZM13.5 15.75a2.25 2.25 0 0 1 2.25-2.25H18a2.25 2.25 0 0 1 2.25 2.25V18A2.25 2.25 0 0 1 18 20.25h-2.25A2.25 2.25 0 0 1 13.5 18v-2.25Z" />
+    </svg>
+  );
+}
 
 export default function DashboardPage() {
   const [urls, setUrls] = useState<UrlResponse[]>([]);
@@ -21,6 +48,15 @@ export default function DashboardPage() {
   const [totalPages, setTotalPages] = useState(0);
   const [loading, setLoading] = useState(true);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [viewMode, setViewMode] = useState<ViewMode>(getInitialViewMode);
+
+  const toggleViewMode = () => {
+    setViewMode((prev) => {
+      const next = prev === 'list' ? 'grid' : 'list';
+      localStorage.setItem(VIEW_MODE_KEY, next);
+      return next;
+    });
+  };
 
   const fetchTags = useTagStore((s) => s.fetchTags);
 
@@ -99,8 +135,23 @@ export default function DashboardPage() {
 
       <TagFilterBar selected={selectedTags} onChange={handleFilterChange} />
 
+      <div className="flex items-center justify-end gap-1">
+        <button
+          type="button"
+          onClick={toggleViewMode}
+          aria-label={viewMode === 'list' ? '카드 뷰로 전환' : '리스트 뷰로 전환'}
+          className="rounded-md p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-200"
+        >
+          {viewMode === 'list' ? (
+            <GridIcon className="h-5 w-5" />
+          ) : (
+            <ListIcon className="h-5 w-5" />
+          )}
+        </button>
+      </div>
+
       {loading ? (
-        <UrlListSkeleton />
+        viewMode === 'list' ? <UrlListSkeleton /> : <UrlGridSkeleton />
       ) : urls.length === 0 ? (
         <EmptyState
           title={selectedTags.length > 0 ? '조건에 맞는 URL이 없습니다' : '등록된 URL이 없습니다'}
@@ -111,16 +162,26 @@ export default function DashboardPage() {
           }
         />
       ) : (
-        <div className="space-y-3">
-          {urls.map((url) => (
-            <UrlListItem key={url.id} url={url} onTagsChange={handleTagsChange} />
-          ))}
+        <>
+          {viewMode === 'list' ? (
+            <div className="space-y-3">
+              {urls.map((url) => (
+                <UrlListItem key={url.id} url={url} onTagsChange={handleTagsChange} />
+              ))}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {urls.map((url) => (
+                <UrlCardItem key={url.id} url={url} onTagsChange={handleTagsChange} />
+              ))}
+            </div>
+          )}
           <Pagination
             page={page}
             totalPages={totalPages}
             onPageChange={setPage}
           />
-        </div>
+        </>
       )}
     </div>
   );
